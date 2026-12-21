@@ -151,7 +151,13 @@ function pickExamples(groups: InternalGroup[] | null, tools: InternalTool[], cad
     title: t.title || t.name,
     description: t.description || '',
   });
-  if (!list.length) return raw.slice(0, 3).map(toEx);
+  if (!list.length) {
+    return raw
+      .filter((t) => !META_TOOL_RE.test(t.name))
+      .sort((a, b) => (a.description ? 0 : 1) - (b.description ? 0 : 1))
+      .slice(0, 3)
+      .map(toEx);
+  }
   const byName = new Map(raw.map((t) => [t.name, t]));
   const primary = cadType + '_';
   const looksGeneral = (g: InternalGroup) => /common|通用|基础|base/i.test(`${g.name || g.key}`);
@@ -443,7 +449,7 @@ export class CadManager {
       conn.tools = Array.isArray(toolsRes?.tools) ? toolsRes.tools : [];
       if (conn.tools.some((t) => t.name === 'list_groups')) {
         try {
-          const grpRes = await pipeRequest(conn.spec, 'tools/call', { name: 'list_groups', arguments: {} }, 5000);
+          const grpRes = await pipeRequest(conn.spec, 'tools/call', { name: 'list_groups', arguments: {} }, 8000);
           conn.groups = parseGroups(grpRes);
         } catch {
           conn.groups = null;
@@ -571,7 +577,7 @@ export class CadManager {
         }
         if (conn.state === 'connected') {
           try {
-            await this.probeConn(conn, force);
+            await this.probeConn(conn, force || conn.groups === null);
           } catch (err: any) {
             conn.state = 'disconnected';
             conn.lastError = err?.message || '连接中断';
