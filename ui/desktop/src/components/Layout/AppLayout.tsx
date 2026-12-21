@@ -144,7 +144,7 @@ const AppLayoutContent: React.FC<AppLayoutContentProps> = ({ activeSessions, liv
         <motion.div
           key="nav"
           initial={false}
-          animate={{ width: isNavExpanded ? navWidth : 0 }}
+          animate={{ width: isNavExpanded ? navWidth : 72 }}
           transition={
             isDragging ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 40 }
           }

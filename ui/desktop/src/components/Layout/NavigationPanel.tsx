@@ -102,13 +102,46 @@ interface NavRowProps {
   onClick: () => void;
 }
 
-const NavRow: React.FC<NavRowProps> = ({ item, active, onClick }) => {
+const NavRow: React.FC<NavRowProps & { collapsed?: boolean }> = ({
+  item,
+  active,
+  onClick,
+  collapsed = false,
+}) => {
   const intl = useIntl();
   const Icon = item.icon;
+  const label = getNavItemLabel(item, intl);
+
+  if (collapsed) {
+    return (
+      <Tooltip delayDuration={200}>
+        <TooltipTrigger asChild>
+          <button
+            onClick={onClick}
+            title={label}
+            aria-label={label}
+            className={cn(
+              'flex items-center justify-center outline-none no-drag w-10 h-10',
+              'rounded-xl transition-colors',
+              active
+                ? 'bg-background-tertiary text-text-primary'
+                : 'text-text-secondary hover:text-text-primary hover:bg-background-tertiary/60'
+            )}
+          >
+            <Icon className="w-5 h-5 flex-shrink-0" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="text-xs">
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
   return (
     <button onClick={onClick} className={navItemClass(active)}>
       <Icon className="w-5 h-5 flex-shrink-0 text-text-secondary" />
-      <span className="text-left flex-1 truncate">{getNavItemLabel(item, intl)}</span>
+      <span className="text-left flex-1 truncate">{label}</span>
     </button>
   );
 };
@@ -324,7 +357,42 @@ export const Navigation: React.FC<{
     });
   }, []);
 
-  if (!isNavExpanded) return null;
+  if (!isNavExpanded) {
+    return (
+      <motion.div
+        ref={navFocusRef}
+        tabIndex={-1}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        className="bg-background-primary outline-none flex flex-col items-center h-full"
+      >
+        <div className="h-[48px] flex-shrink-0 no-drag" />
+
+        <div className="px-1.5 flex flex-col items-center gap-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+          {visibleItems.map((item) => (
+            <NavRow
+              key={item.id}
+              item={item}
+              active={isActive(item.path)}
+              onClick={() => handleNavClick(item.path)}
+              collapsed
+            />
+          ))}
+        </div>
+
+        <div className="px-1.5 pt-2 pb-2 w-full flex justify-center border-t border-border-secondary">
+          <NavRow
+            item={SETTINGS_NAV_ITEM}
+            active={isActive(SETTINGS_NAV_ITEM.path)}
+            onClick={() => handleNavClick(SETTINGS_NAV_ITEM.path)}
+            collapsed
+          />
+        </div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
