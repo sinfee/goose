@@ -107,6 +107,7 @@ mod platform {
 
     pub(super) struct ProcessTree {
         job: OwnedHandle,
+        assigned: bool,
     }
 
     impl ProcessTree {
@@ -119,6 +120,7 @@ mod platform {
             let tree = Self {
                 // SAFETY: CreateJobObjectW returned a new handle owned here.
                 job: unsafe { OwnedHandle::from_raw_handle(handle) },
+                assigned: false,
             };
             tree.set_kill_on_close(true)?;
             Ok(tree)
@@ -136,7 +138,20 @@ mod platform {
                 .expect("freshly spawned shell has a handle");
             // SAFETY: both handles are live; the child is still suspended.
             if unsafe { AssignProcessToJobObject(self.job.as_raw_handle(), process) } == 0 {
-                return Err(io::Error::last_os_error());
+                let err = io::Error::last_os_error();
+                // Windows 7 does not support nested Job objects; when already inside a Job
+                // without BREAKAWAY_OK, AssignProcessToJobObject returns ERROR_ACCESS_DENIED (5).
+                if err.raw_os_error() == Some(winapi::shared::winerror::ERROR_ACCESS_DENIED as i32)
+                {
+                    tracing::warn!(
+                        "AssignProcessToJobObject returned ERROR_ACCESS_DENIED (likely Win7 nested Job limit); continuing without Job containment"
+                    );
+                    self.assigned = false;
+                } else {
+                    return Err(err);
+                }
+            } else {
+                self.assigned = true;
             }
             // Tokio exposes the process handle, not the primary thread handle.
             // Resume the process only after it belongs to this invocation's job.
@@ -151,6 +166,9 @@ mod platform {
         }
 
         pub(super) fn terminate(&self) -> io::Result<()> {
+            if !self.assigned {
+                return Ok(());
+            }
             // SAFETY: the handle identifies only this shell invocation's job.
             if unsafe { TerminateJobObject(self.job.as_raw_handle(), 1) } == 0 {
                 return Err(io::Error::last_os_error());

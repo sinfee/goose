@@ -14,6 +14,7 @@ import {
 import UpdateSection from './UpdateSection';
 
 import { COST_TRACKING_ENABLED, UPDATES_ENABLED } from '../../../updates';
+import { BRAND } from '../../../brand.generated';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import ThemeSelector from '../../GooseSidebar/ThemeSelector';
 import BlockLogoBlack from './icons/block-lockup_black.png';
@@ -619,6 +620,39 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Card className="rounded-lg">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium">{BRAND.productName} 定制环境</CardTitle>
+          <CardDescription className="text-xs">
+            当前版本 {BRAND.version} · Windows 7 x64 适配版
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs text-text-muted">
+          <div>自动更新与遥测：已按定制策略关闭</div>
+          <div>CAD 桥接与语义规则：已集成（可在左侧“连接”页管理实例）</div>
+          <div>桌面菜单策略：由 resources/ThkEnvironment/desktop-policy.json 控制</div>
+          <div className="flex items-center gap-2 pt-1">
+            <span>界面缩放（支持 Ctrl + / Ctrl - / Ctrl 0）：</span>
+            {[0.9, 1.0, 1.1, 1.25].map((z) => (
+              <Button
+                key={z}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                onClick={() => {
+                  const api = (window as { thkUi?: { setZoom: (f: number) => Promise<number> } })
+                    .thkUi;
+                  void api?.setZoom(z);
+                }}
+              >
+                {Math.round(z * 100)}%
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

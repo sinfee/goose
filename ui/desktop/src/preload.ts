@@ -360,6 +360,18 @@ const appConfigAPI: AppConfigAPI = {
 // Expose the APIs
 contextBridge.exposeInMainWorld('electron', electronAPI);
 contextBridge.exposeInMainWorld('appConfig', appConfigAPI);
+contextBridge.exposeInMainWorld('thkCad', {
+  getSnapshot: () => ipcRenderer.invoke('thkai:cad-snapshot'),
+  refresh: () => ipcRenderer.invoke('thkai:cad-refresh'),
+  connect: (id: string) => ipcRenderer.invoke('thkai:cad-connect', id),
+  disconnect: (id: string) => ipcRenderer.invoke('thkai:cad-disconnect', id),
+  select: (id: string | null) => ipcRenderer.invoke('thkai:cad-select', id),
+  dismissNotice: (id: string) => ipcRenderer.invoke('thkai:cad-dismiss-notice', id),
+});
+contextBridge.exposeInMainWorld('thkUi', {
+  getZoom: () => ipcRenderer.invoke('thkai:get-zoom'),
+  setZoom: (factor: number) => ipcRenderer.invoke('thkai:set-zoom', factor),
+});
 
 // Type declaration for TypeScript
 declare global {

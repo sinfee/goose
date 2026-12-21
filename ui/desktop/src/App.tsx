@@ -14,6 +14,7 @@ import { toast, ToastContainer } from 'react-toastify';
 import AnnouncementModal from './components/AnnouncementModal';
 import TelemetryConsentPrompt from './components/TelemetryConsentPrompt';
 import OnboardingGuard from './components/onboarding/OnboardingGuard';
+import { CadConnectionsView } from './components/CadConnectionsView';
 import { createSession } from './sessions';
 import { acpListSessions, acpDeleteSession, acpGetSessionListItem } from './acp/sessions';
 import { acpChatSessionStore } from './acp/chatSessionStore';
@@ -686,6 +687,7 @@ export function AppInner() {
                 }
               />
               <Route path="apps" element={<AppsView />} />
+              <Route path="connections" element={<CadConnectionsView />} />
               <Route path="sessions" element={<SessionsRoute />} />
               <Route path="schedules" element={<SchedulesRoute />} />
               <Route path="recipes" element={<RecipesRoute />} />

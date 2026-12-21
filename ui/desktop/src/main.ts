@@ -30,6 +30,7 @@ import { connectRemoteBackend } from './remoteBackends';
 import { installBackendCertificateVerifiers } from './backendCertificateVerifier';
 import { configureProxy } from './proxy';
 import { startGooseServe } from './gooseServe';
+import { CadManager } from './cadManager';
 import { getLoginShellPath } from './loginShellPath';
 import { GooseServeLeaseRegistry, type GooseServeLease } from './gooseServeLeaseRegistry';
 import { normalizeAcpHttpBaseUrl } from './acp/url';
@@ -108,11 +109,11 @@ const MENU_TRANSLATIONS_ZH_CN: Record<string, string> = {
   'New Chat Window': '新建聊天窗口',
   'Open Directory...': '打开目录…',
   'Recent Directories': '最近的目录',
-  'Focus Goose Window': '聚焦 Goose 窗口',
+  'Focus Goose Window': '聚焦 ThkAI3D 窗口',
   'Quick Launcher': '快速启动器',
   'Always on Top': '窗口置顶',
   'Toggle Navigation': '切换导航',
-  'About Goose': '关于 Goose',
+  'About Goose': '关于 ThkAI3D',
   // Electron's default role-based labels we want to translate as well.
   // (The menu role itself still provides the correct behaviour; only the
   // display string is overridden.)
@@ -138,7 +139,7 @@ const MENU_TRANSLATIONS_ZH_CN: Record<string, string> = {
   'Bring All to Front': '全部置于最前',
   'Emoji & Symbols': '表情符号',
   'Start Dictation…': '开始听写…',
-  'Hide Goose': '隐藏 Goose',
+  'Hide Goose': '隐藏 ThkAI3D',
   'Hide Others': '隐藏其他',
   'Show All': '全部显示',
   Services: '服务',
@@ -302,8 +303,130 @@ if (started) app.quit();
 // The installer's shortcuts carry this AppUserModelID (electron-builder appId). The running app
 // must use the same one so Windows groups it with them on the taskbar and shows its notifications.
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.electron.goose');
+  app.setAppUserModelId('com.thkai3d.goose');
 }
+
+// ThkEnvironment desktop menu policy (adapted from ThkEnvironment/src/desktop-policy.mjs).
+function installThkDesktopPolicy() {
+  const defaultPolicy = { feedback: false, developerTools: false };
+  let policy = defaultPolicy;
+  if (app.isPackaged && process.resourcesPath) {
+    const policyFile = path.join(process.resourcesPath, 'ThkEnvironment', 'desktop-policy.json');
+    try {
+      const raw = fsSync.readFileSync(policyFile, 'utf8').replace(/^\uFEFF/, '');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        policy = {
+          feedback: parsed.feedback === true,
+          developerTools: parsed.developerTools === true,
+        };
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        log.warn('Failed to read ThkEnvironment/desktop-policy.json, using defaults:', err);
+      }
+    }
+  }
+  ipcMain.on('thkai:desktop-menu-policy', (event) => {
+    event.returnValue = { feedback: policy.feedback, developerTools: policy.developerTools };
+  });
+
+  // Persisted UI zoom factor (Ctrl+= / Ctrl+- / Ctrl+0 + Settings buttons)
+  const zoomFile = path.join(process.env.APPDATA || '', 'Block', 'goose', 'config', 'ui-zoom.json');
+  let zoomFactor = 1.0;
+  try {
+    if (process.env.APPDATA && fsSync.existsSync(zoomFile)) {
+      const saved = JSON.parse(fsSync.readFileSync(zoomFile, 'utf8'));
+      if (typeof saved?.zoomFactor === 'number' && saved.zoomFactor >= 0.8 && saved.zoomFactor <= 1.5) {
+        zoomFactor = saved.zoomFactor;
+      }
+    }
+  } catch {
+    // Ignore invalid zoom file
+  }
+  const applyZoomAll = (next: number) => {
+    zoomFactor = Math.round(Math.min(1.5, Math.max(0.8, next)) * 100) / 100;
+    for (const win of BrowserWindow.getAllWindows()) {
+      try {
+        win.webContents.setZoomFactor(zoomFactor);
+      } catch {
+        // Ignore destroyed windows
+      }
+    }
+    try {
+      if (process.env.APPDATA) {
+        fsSync.mkdirSync(path.dirname(zoomFile), { recursive: true });
+        fsSync.writeFileSync(zoomFile, JSON.stringify({ zoomFactor }, null, 2) + '\n', 'utf8');
+      }
+    } catch {
+      // Best effort persist
+    }
+    return zoomFactor;
+  };
+  ipcMain.handle('thkai:get-zoom', () => zoomFactor);
+  ipcMain.handle('thkai:set-zoom', (_event, factor: number) => applyZoomAll(Number(factor) || 1.0));
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('did-finish-load', () => {
+      try {
+        contents.setZoomFactor(zoomFactor);
+      } catch {
+        // Ignore
+      }
+    });
+    contents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
+      if (input.key === '+' || input.key === '=') {
+        event.preventDefault();
+        applyZoomAll(zoomFactor + 0.1);
+      } else if (input.key === '-' || input.key === '_') {
+        event.preventDefault();
+        applyZoomAll(zoomFactor - 0.1);
+      } else if (input.key === '0') {
+        event.preventDefault();
+        applyZoomAll(1.0);
+      }
+    });
+  });
+
+  if (policy.developerTools) return;
+  const origBuildFromTemplate = Menu.buildFromTemplate.bind(Menu);
+  const stripDevTools = (items: Electron.MenuItemConstructorOptions[]): Electron.MenuItemConstructorOptions[] =>
+    items
+      .filter((item) => item.role !== 'toggleDevTools')
+      .map((item) =>
+        Array.isArray(item.submenu)
+          ? { ...item, submenu: stripDevTools(item.submenu as Electron.MenuItemConstructorOptions[]) }
+          : item
+      );
+  Menu.buildFromTemplate = (template) => origBuildFromTemplate(stripDevTools(template));
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('before-input-event', (event, input) => {
+      const key = input.key?.toLowerCase();
+      if (
+        key === 'f12' ||
+        ((input.control || input.meta) && input.shift && ['i', 'j', 'c'].includes(key))
+      ) {
+        event.preventDefault();
+      }
+    });
+    contents.on('devtools-opened', () => contents.closeDevTools());
+  });
+}
+installThkDesktopPolicy();
+
+// ThkAI3D CAD Named-Pipe Manager (auto-connect, backoff reconnect, model & module probing, notices)
+const cadManager = new CadManager();
+cadManager.start();
+
+ipcMain.handle('thkai:cad-snapshot', () => cadManager.snapshot());
+ipcMain.handle('thkai:cad-refresh', async () => {
+  await cadManager.poll(true);
+  return cadManager.snapshot();
+});
+ipcMain.handle('thkai:cad-connect', (_event, id: string) => cadManager.connect(id));
+ipcMain.handle('thkai:cad-disconnect', (_event, id: string) => cadManager.disconnect(id));
+ipcMain.handle('thkai:cad-select', (_event, id: string | null) => cadManager.select(id));
+ipcMain.handle('thkai:cad-dismiss-notice', (_event, id: string) => cadManager.dismissNotice(id));
 
 // Certificate trust for active backend leases. Renderer requests and
 // main-process net.fetch both pin to the exact cert fingerprint. Each backend
@@ -1154,10 +1277,15 @@ const createChat = async (
 
     let gooseServeResult: Awaited<ReturnType<typeof startGooseServe>>;
     try {
+      const releaseParts = os.release().split('.').map(Number);
+      const isWin7OrEarlier =
+        process.platform === 'win32' &&
+        (releaseParts[0] < 6 || (releaseParts[0] === 6 && releaseParts[1] <= 1));
+      const useTls = !isWin7OrEarlier;
       gooseServeResult = await startGooseServe({
         serverSecret,
         dir: workingDir,
-        tls: true,
+        tls: useTls,
         env: {
           GOOSE_PATH_ROOT: appConfig.GOOSE_PATH_ROOT as string | undefined,
         },
@@ -1168,32 +1296,34 @@ const createChat = async (
         diagnosticsDir: STARTUP_LOGS_DIR,
         readinessFetch: net.fetch as unknown as typeof globalThis.fetch,
       });
-      if (!gooseServeResult.certFingerprint) {
-        await gooseServeResult.cleanup();
-        throw new Error(
-          'goose serve started with TLS but did not return a certificate fingerprint'
-        );
-      }
+      if (useTls) {
+        if (!gooseServeResult.certFingerprint) {
+          await gooseServeResult.cleanup();
+          throw new Error(
+            'goose serve started with TLS but did not return a certificate fingerprint'
+          );
+        }
 
-      const localCertFingerprint = normalizeFingerprint(gooseServeResult.certFingerprint);
-      if (
-        localCertificateTrust.trust.fingerprint &&
-        localCertificateTrust.trust.fingerprint !== localCertFingerprint
-      ) {
-        await gooseServeResult.cleanup();
-        throw new Error('goose serve TLS certificate fingerprint did not match readiness probe');
+        const localCertFingerprint = normalizeFingerprint(gooseServeResult.certFingerprint);
+        if (
+          localCertificateTrust.trust.fingerprint &&
+          localCertificateTrust.trust.fingerprint !== localCertFingerprint
+        ) {
+          await gooseServeResult.cleanup();
+          throw new Error('goose serve TLS certificate fingerprint did not match readiness probe');
+        }
+        localCertificateTrust.trust.fingerprint = localCertFingerprint;
       }
-      localCertificateTrust.trust.fingerprint = localCertFingerprint;
     } catch (error) {
       localCertificateTrust.release();
       log.error('goose serve failed to start', error);
       dialog.showMessageBoxSync({
         type: 'error',
-        title: 'Goose Failed to Start',
+        title: 'ThkAI3D Failed to Start',
         message: 'The backend server failed to start.',
         detail: [
           'Backend: goose serve',
-          'Readiness check: HTTPS GET /status',
+          'Readiness check: GET /status',
           `Startup error:\n${errorMessage(error)}`,
         ].join('\n\n'),
         buttons: ['OK'],
@@ -1612,12 +1742,14 @@ const disableTray = () => {
 const createTray = () => {
   destroyTray();
 
+  const iconFile = process.platform === 'win32' ? 'icon.ico' : 'iconTemplate.png';
   const possiblePaths = [
+    path.join(process.resourcesPath, 'images', iconFile),
+    path.join(process.cwd(), 'src', 'images', iconFile),
+    path.join(__dirname, '..', 'images', iconFile),
+    path.join(__dirname, 'images', iconFile),
+    path.join(process.cwd(), 'images', iconFile),
     path.join(process.resourcesPath, 'images', 'iconTemplate.png'),
-    path.join(process.cwd(), 'src', 'images', 'iconTemplate.png'),
-    path.join(__dirname, '..', 'images', 'iconTemplate.png'),
-    path.join(__dirname, 'images', 'iconTemplate.png'),
-    path.join(process.cwd(), 'images', 'iconTemplate.png'),
   ];
 
   const iconPath = possiblePaths.find((p) => fsSync.existsSync(p));
@@ -2766,10 +2898,28 @@ async function appMain() {
         helpMenu.submenu.append(new MenuItem({ type: 'separator' }));
       }
 
-      // Create the About Goose menu item with a submenu
+      // Create the About menu item with a clickable dialog
       const aboutGooseMenuItem = new MenuItem({
         label: menuT('About Goose'),
-        submenu: Menu.buildFromTemplate([]), // Start with an empty submenu for About
+        submenu: Menu.buildFromTemplate([
+          {
+            label: menuT('About Goose'),
+            click: () => {
+              const ver = app.getVersion();
+              dialog.showMessageBox({
+                type: 'info',
+                title: menuT('About Goose'),
+                message: 'ThkAI3D',
+                detail: [
+                  `版本: ${ver} (Win7 x64 定制版)`,
+                  `运行环境: Electron ${process.versions.electron} / Chromium ${process.versions.chrome} / Node ${process.versions.node}`,
+                  `内核: goose serve (Rust 1.99 + YY-Thunks 1.2.4-beta.2)`,
+                ].join('\n'),
+                buttons: ['确定'],
+              });
+            },
+          },
+        ]),
       });
 
       // Add the Version menu item (display only) to the About Goose submenu

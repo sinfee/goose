@@ -31,6 +31,8 @@ import {
 } from '../types/message';
 import { useAutoSubmit } from '../hooks/useAutoSubmit';
 import { Goose } from './icons';
+import { BRAND } from '../brand.generated';
+import { CadChatBar } from './CadChatBar';
 import EnvironmentBadge from './GooseSidebar/EnvironmentBadge';
 import SessionActionsHeader from './SessionActionsHeader';
 import { isAcpRecovering, subscribeToAcpRecovery } from '../acp/acpConnection';
@@ -461,19 +463,22 @@ export default function BaseChat({
       <MainPanelLayout backgroundColor={'bg-background-primary'} removeTopPadding={true}>
         {/* Chat container with sticky recipe header */}
         <div className="flex flex-col flex-1 min-h-0 relative">
-          {/* Goose watermark - top right */}
-          <div className="absolute top-[14px] right-4 z-[60] flex flex-row items-center gap-1">
-            <a
-              href="https://goose-docs.ai"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="no-drag flex flex-row items-center gap-1 hover:opacity-80 transition-opacity"
-            >
-              <Goose className="size-5 goose-icon-animation" />
-              <span className="text-sm leading-none text-text-secondary -translate-y-px">
-                goose
+          {/* Brand watermark - top right */}
+          <div className="absolute top-[14px] right-4 z-[60] flex flex-row items-center gap-1.5">
+            <div className="no-drag flex flex-row items-center gap-1.5">
+              {BRAND.headerLogoMark ? (
+                <img
+                  src={BRAND.headerLogoMark}
+                  alt={BRAND.productName}
+                  className="size-5 object-contain"
+                />
+              ) : (
+                <Goose className="size-5 goose-icon-animation" />
+              )}
+              <span className="text-sm leading-none font-medium text-text-secondary -translate-y-px">
+                {BRAND.productName}
               </span>
-            </a>
+            </div>
             <EnvironmentBadge className="translate-y-px" />
           </div>
 
@@ -506,7 +511,7 @@ export default function BaseChat({
 
             {messages.length > 0 || recipe ? (
               <>
-                <SearchView key={sessionId} className="mx-auto w-full max-w-3xl">
+                <SearchView key={sessionId} className="mx-auto w-full max-w-5xl">
                   <div ref={conversationRef}>
                     <MessageList
                       messages={messages}
@@ -528,8 +533,10 @@ export default function BaseChat({
           </ScrollArea>
 
           {chatState !== ChatState.Idle && (
-            <div className="absolute bottom-1 left-4 z-20 pointer-events-none">
-              <LoadingGoose chatState={chatState} message={progressMessage} />
+            <div className="absolute bottom-1 inset-x-0 z-20 pointer-events-none">
+              <div className="mx-auto w-[calc(100%-2rem)] max-w-5xl">
+                <LoadingGoose chatState={chatState} message={progressMessage} />
+              </div>
             </div>
           )}
         </div>
@@ -565,12 +572,14 @@ export default function BaseChat({
             onRefresh={() => void refreshSession()}
           />
         ) : (
-          <ChatInputCard
-            className={cn(
-              'relative z-30 mx-auto mb-4 w-[calc(100%-2rem)] max-w-3xl',
-              !disableAnimation && 'animate-[fadein_400ms_ease-in_forwards]'
-            )}
-          >
+          <div className="mx-auto w-[calc(100%-2rem)] max-w-5xl">
+            <CadChatBar />
+            <ChatInputCard
+              className={cn(
+                'relative z-30 mb-4 w-full',
+                !disableAnimation && 'animate-[fadein_400ms_ease-in_forwards]'
+              )}
+            >
             <ChatInput
               inputRef={chatInputRef}
               sessionId={sessionId}
@@ -623,7 +632,8 @@ export default function BaseChat({
               appendQuote={pendingQuote}
               onAppendQuoteConsumed={() => setPendingQuote(null)}
             />
-          </ChatInputCard>
+            </ChatInputCard>
+          </div>
         )}
       </MainPanelLayout>
     </div>

@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  Cable,
   Clock,
   FileText,
   History,
@@ -22,6 +23,7 @@ export interface NavItem {
 /** Top-level nav items (excluding Settings which is pinned to the bottom). */
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', path: '/', label: 'New Chat', icon: MessageSquarePlus },
+  { id: 'connections', path: '/connections', label: 'Connections', icon: Cable },
   { id: 'recipes', path: '/recipes', label: 'Recipes', icon: FileText },
   { id: 'skills', path: '/skills', label: 'Skills', icon: Zap },
   { id: 'apps', path: '/apps', label: 'Apps', icon: AppWindow },
@@ -44,6 +46,10 @@ const navItemMessages = defineMessages({
   home: {
     id: 'navigation.itemHome',
     defaultMessage: 'New Chat',
+  },
+  connections: {
+    id: 'navigation.itemConnections',
+    defaultMessage: 'Connections',
   },
   recipes: {
     id: 'navigation.itemRecipes',
