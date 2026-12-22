@@ -33,6 +33,7 @@ import { startGooseServe } from './gooseServe';
 import { CadManager } from './cadManager';
 import { getLoginShellPath } from './loginShellPath';
 import { GooseServeLeaseRegistry, type GooseServeLease } from './gooseServeLeaseRegistry';
+import { BRAND } from './brand.generated';
 import { normalizeAcpHttpBaseUrl } from './acp/url';
 import { expandTilde, sanitizeGoosePathRoot } from './utils/pathUtils';
 import log from './utils/logger';
@@ -299,6 +300,13 @@ function listGitWorktreeDirs(dir: string): Promise<string[]> {
 }
 
 if (started) app.quit();
+
+// Ensure native dialogs (window.confirm/alert/prompt, error boxes, notifications)
+// display the branded product name instead of "Goose" while preserving the
+// existing userData directory so settings/logs/sessions are not displaced.
+const __legacyUserDataPath = app.getPath('userData');
+app.setName(BRAND.productName);
+app.setPath('userData', __legacyUserDataPath);
 
 // The installer's shortcuts carry this AppUserModelID (electron-builder appId). The running app
 // must use the same one so Windows groups it with them on the taskbar and shows its notifications.
@@ -898,7 +906,7 @@ async function handleFileOpen(filePath: string) {
 
     // Show user-friendly error notification
     new Notification({
-      title: 'Goose',
+      title: BRAND.productName,
       body: `Could not open directory: ${path.basename(filePath)}`,
     }).show();
   }
@@ -1762,6 +1770,7 @@ const createTray = () => {
 
   try {
     tray = new Tray(iconPath);
+    tray.setToolTip(BRAND.productName);
     setTrayRef(tray);
     updateTrayMenu(getUpdateAvailable());
 
@@ -3235,7 +3244,7 @@ app.whenReady().then(async () => {
   try {
     await appMain();
   } catch (error) {
-    dialog.showErrorBox('Goose Error', `Failed to create main window: ${error}`);
+    dialog.showErrorBox(`${BRAND.productName} Error`, `Failed to create main window: ${error}`);
     app.quit();
   }
 });

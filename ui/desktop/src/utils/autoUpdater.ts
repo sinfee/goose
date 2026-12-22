@@ -745,20 +745,28 @@ function updateTrayIcon(hasUpdate: boolean) {
 
   if (hasUpdate) {
     // Use icon with update indicator
-    if (isDev) {
+    if (process.platform === 'win32') {
+      iconPath = isDev
+        ? path.join(process.cwd(), 'src', 'images', 'icon.ico')
+        : path.join(process.resourcesPath, 'images', 'icon.ico');
+    } else if (isDev) {
       iconPath = path.join(process.cwd(), 'src', 'images', 'iconTemplateUpdate.png');
     } else {
       iconPath = path.join(process.resourcesPath, 'images', 'iconTemplateUpdate.png');
     }
-    trayRef.setToolTip('Goose - Update Available');
+    trayRef.setToolTip(`${app.getName()} - 有可用更新`);
   } else {
     // Use normal icon
-    if (isDev) {
+    if (process.platform === 'win32') {
+      iconPath = isDev
+        ? path.join(process.cwd(), 'src', 'images', 'icon.ico')
+        : path.join(process.resourcesPath, 'images', 'icon.ico');
+    } else if (isDev) {
       iconPath = path.join(process.cwd(), 'src', 'images', 'iconTemplate.png');
     } else {
       iconPath = path.join(process.resourcesPath, 'images', 'iconTemplate.png');
     }
-    trayRef.setToolTip('Goose');
+    trayRef.setToolTip(app.getName());
   }
 
   const icon = nativeImage.createFromPath(iconPath);

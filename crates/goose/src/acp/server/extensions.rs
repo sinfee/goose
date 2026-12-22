@@ -297,6 +297,7 @@ fn config_to_goose_extension(
             description,
             cmd,
             args,
+            envs,
             env_keys,
             timeout,
             bundled,
@@ -304,7 +305,12 @@ fn config_to_goose_extension(
             ..
         }) => GooseExtension::Mcp {
             server: Box::new(McpServer::Stdio(
-                McpServerStdio::new(name, cmd).args(args.clone()),
+                McpServerStdio::new(name, cmd).args(args.clone()).env(
+                    envs.get_env()
+                        .into_iter()
+                        .map(|(k, v)| agent_client_protocol::EnvVariable::new(k, v))
+                        .collect(),
+                ),
             )),
             env_keys: env_keys.clone(),
             description: empty_string_to_none(description),

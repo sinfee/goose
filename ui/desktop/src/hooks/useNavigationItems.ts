@@ -3,6 +3,7 @@ import {
   Cable,
   Clock,
   FileText,
+  FolderKanban,
   History,
   MessageSquarePlus,
   Puzzle,
@@ -24,6 +25,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', path: '/', label: 'New Chat', icon: MessageSquarePlus },
   { id: 'connections', path: '/connections', label: 'Connections', icon: Cable },
+  { id: 'workspaces', path: '/workspaces', label: '工作区', icon: FolderKanban },
   { id: 'recipes', path: '/recipes', label: 'Recipes', icon: FileText },
   { id: 'skills', path: '/skills', label: 'Skills', icon: Zap },
   { id: 'apps', path: '/apps', label: 'Apps', icon: AppWindow },
@@ -50,6 +52,10 @@ const navItemMessages = defineMessages({
   connections: {
     id: 'navigation.itemConnections',
     defaultMessage: 'Connections',
+  },
+  workspaces: {
+    id: 'navigation.itemWorkspaces',
+    defaultMessage: '工作区',
   },
   recipes: {
     id: 'navigation.itemRecipes',

@@ -70,7 +70,24 @@ async function resolveGooseExtensions(
   const selectedNames = new Set(selected.map((config) => config.name));
   return (await getConfiguredGooseExtensions())
     .filter((entry) => selectedNames.has(gooseExtensionName(entry.extension)))
-    .map((entry) => entry.extension);
+    .map((entry) => {
+      const ext = entry.extension;
+      if (
+        ext.type === 'mcp' &&
+        'command' in ext.server &&
+        ext.server.name === 'thkai3d-cad' &&
+        !ext.server.env.some((e) => e.name === 'ELECTRON_RUN_AS_NODE')
+      ) {
+        return {
+          ...ext,
+          server: {
+            ...ext.server,
+            env: [...ext.server.env, { name: 'ELECTRON_RUN_AS_NODE', value: '1' }],
+          },
+        };
+      }
+      return ext;
+    });
 }
 
 async function resolveRecipe(options?: CreateSessionOptions): Promise<Recipe | undefined> {
